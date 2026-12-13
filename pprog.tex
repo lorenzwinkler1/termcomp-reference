@@ -32,19 +32,23 @@ prule & ::= & \texttt{(rule} lhs dist guard? var*\texttt{)} \\
 \end{grammar}
 
 
-All sorts must match the declared theory \texttt{Ints} or \texttt{Reals}. The allowed distributions for the theory \texttt{Ints} are:
+\paragraph{Sorts.} All sorts must match the declared theory \texttt{Ints} or \texttt{Reals}. 
+\paragraph{Distributions.} The allowed distributions for the theory \texttt{Ints} are:
 \begin{itemize}
-    \item Bernoulli p:real
-    \item Binomial n:Nat p:real
-    \item Poisson lambda:real
+    \item \texttt{Bernoulli} p:real
+    \item \texttt{Binomial} n:Nat p:real
+    \item \texttt{Poisson} lambda:real
 \end{itemize}
 and for \texttt{Reals} additionally:
 \begin{itemize}
-    \item Uniform start:real end:real
-    \item Normal mu:real variance:real
+    \item \texttt{Uniform} start:real end:real
+    \item \texttt{Normal} mu:real variance:real
 \end{itemize}
-and the dist-params need to coincide with the required type.
-The for each distribution (nonterminal dist) are normalized, see the example below.
+and the ``dist-params'' need to coincide with the required type.
+
+\textbf{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (similar to the Probabilistic Term Rewriting Category), see the example below.
+
+\textbf{Nondeterminism.} Nondeterminism is implicit: two nonterminals ``prule'' may exist, where the lhs is equivalent, and the guard might be true for them. As specified below (TODO), for termination this is understood to be resolved demonically; However it is assumed, that first the scheduler chooses the ``prule'', and then ``dist'' is resolved probabilistically.
 
 \subsection{Example}
 A translation from a simple PGCL loop is straightforward, by assigning one non-terminal to each program location.
