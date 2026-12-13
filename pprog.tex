@@ -1,0 +1,92 @@
+\chapter{Probabilistic Program}
+\chapterauthor{Lorenz Winkler, \dots}
+
+\section{Introduction}
+
+This chapter describes the syntax and semantics for \emph{Probabilistic Programs} (PPs). PPs are expressed via a transition system with symbolic variables either over the reals or integers, where transitions are guarded, and may have probabilistic outcomes. Updates may also be draws from probability distributions.
+
+Such transition systems are \emph{Probabilistic Logically Constrained Term Rewrite Systems} (PLCTRSs)
+
+
+\section{Syntax}
+
+Probabilistic Programs have the following syntax.
+
+\begin{grammar}{PP Syntax}
+    \begin{tabular}{lll}
+its & ::= & \texttt{(format PLCTRS)} theory fun+ entrypoint prule+ \\
+theory & ::= & \texttt{(theory Ints)} $|$ \texttt{(theory Reals)} \\
+fun & ::= & \texttt{(fun} IDENTIFIER \texttt{(->} sort+\texttt{))} \\
+sort & ::= & \texttt{Int} $|$ \texttt{Real} \\
+entrypoint & ::= & \texttt{(entrypoint} IDENTIFIER\texttt{)} \\
+lhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER IDENTIFIER+\texttt{)} \\
+dist & ::= & \texttt{(}outcome+\texttt{)} \\
+outcome & ::= & \texttt{(}rhs prob?\texttt{)} \\
+rhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER term+\texttt{)} \\
+term & ::= & \texttt{(sample} distribution dist-params*\texttt{)} $|$ num-term \\
+guard & ::= & \texttt{:guard} formula \\
+prob & ::= & \texttt{:prob} POSNAT \\
+var & ::= & \texttt{:var (}IDENTIFIER type\texttt{)} \\
+prule & ::= & \texttt{(rule} lhs dist guard? var*\texttt{)} \\
+\end{tabular}
+\end{grammar}
+
+
+All sorts must match the declared theory \texttt{Ints} or \texttt{Reals}. The allowed distributions for the theory \texttt{Ints} are:
+\begin{itemize}
+    \item Bernoulli p:real
+    \item Binomial n:Nat p:real
+    \item Poisson lambda:real
+\end{itemize}
+and for \texttt{Reals} additionally:
+\begin{itemize}
+    \item Uniform start:real end:real
+    \item Normal mu:real variance:real
+\end{itemize}
+and the dist-params need to coincide with the required type.
+The for each distribution (nonterminal dist) are normalized, see the example below.
+
+\subsection{Example}
+A translation from a simple PGCL loop is straightforward, by assigning one non-terminal to each program location.
+
+\begin{verbatim}
+l1: x = 3
+l2: while x <= y
+l3:     if prob(0.8) then
+l4:         x = x - 1
+        else
+l5:         y = y / 2
+
+l6:     if x <= 1
+l7:         x = 1
+\end{verbatim}
+
+The corresponding PP is:
+
+\begin{verbatim}
+(format PLCTRS)
+(theory Reals)
+(fun l1 (-> Real Real Real))
+(fun l2 (-> Real Real Real))
+(fun l3 (-> Real Real Real))
+(fun l4 (-> Real Real Real))
+(fun l5 (-> Real Real Real))
+(fun l6 (-> Real Real Real))
+(fun l7 (-> Real Real Real))
+(entrypoint l1)
+(rule (l1 x y) (((l2 3 y))))
+(rule (l2 x y) (((l3 x y))) :guard (<= x y))
+(rule (l3 x y) (((l4 x y) :prob 4) ((l5 x y) :prob 1)))
+(rule (l4 x y) (((l6 (- x 1) y))))
+(rule (l5 x y) (((l6 x (/ y 2)))))
+(rule (l6 x y) (((l7 x y))) :guard (<= x 1))
+(rule (l6 x y) (((l2 x y))) :guard (> x 1))
+(rule (l7 x y) (((l2 1 y))))
+\end{verbatim}
+
+\section{Semantics}
+
+
+\section{Competition Categories}
+
+
