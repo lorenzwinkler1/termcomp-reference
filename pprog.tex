@@ -1,11 +1,9 @@
-\chapter{Probabilistic Program}
+\chapter{Probabilistic Programs}
 \chapterauthor{Lorenz Winkler, \dots}
 
 \section{Introduction}
 
-This chapter describes the syntax and semantics for \emph{Probabilistic Programs} (PPs). PPs are expressed via a transition system with symbolic variables either over the reals or integers, where transitions are guarded, and may have probabilistic outcomes. Updates may also be draws from probability distributions.
-
-Such transition systems are \emph{Probabilistic Logically Constrained Term Rewrite Systems} (PLCTRSs)
+This chapter describes the syntax and semantics for \emph{Probabilistic Programs} (PPs). PPs are expressed via a transition system with symbolic variables either over the reals or integers, where transitions are guarded, and may have a distribution of successor states. Such transition systems are \emph{Probabilistic Logically Constrained Term Rewrite Systems} (PLCTRSs)
 
 
 \section{Syntax}
@@ -46,47 +44,62 @@ and for \texttt{Reals} additionally:
 \end{itemize}
 and the ``dist-params'' need to coincide with the required type.
 
-\textbf{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (similar to the Probabilistic Term Rewriting Category), see the example below.
+\paragraph{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (similar to the Probabilistic Term Rewriting Category), see the example below.
 
-\textbf{Nondeterminism.} Nondeterminism is implicit: two nonterminals ``prule'' may exist, where the lhs is equivalent, and the guard might be true for them. As specified below (TODO), for termination this is understood to be resolved demonically; However it is assumed, that first the scheduler chooses the ``prule'', and then ``dist'' is resolved probabilistically.
+\paragraph{Nondeterminism.} Nondeterminism is implicit: two nonterminals ``prule'' may exist, where the lhs is equivalent, and the guard might be true for them. As specified below (TODO), for termination this is understood to be resolved demonically; However it is assumed, that first the scheduler chooses the ``prule'', and then ``dist'' is resolved probabilistically.
 
 \subsection{Example}
 A translation from a simple PGCL loop is straightforward, by assigning one non-terminal to each program location.
 
+\noindent
+\begin{minipage}[t]{0.40\textwidth}
+\footnotesize
 \begin{verbatim}
 l1: x = 3
 l2: while x <= y
 l3:     if prob(0.8) then
 l4:         x = x - 1
         else
-l5:         y = y / 2
+l5:         if y % 2 == 0 then
+l6:             y = y / 2
+            else
+l7:             y = y + 1
 
-l6:     if x <= 1
-l7:         x = 1
+l8:     if x <= 1
+l9:         x = 1
 \end{verbatim}
-
-The corresponding PP is:
-
+\end{minipage}\hfill
+\begin{minipage}[t]{0.58\textwidth}
+\footnotesize
 \begin{verbatim}
 (format PLCTRS)
-(theory Reals)
-(fun l1 (-> Real Real Real))
-(fun l2 (-> Real Real Real))
-(fun l3 (-> Real Real Real))
-(fun l4 (-> Real Real Real))
-(fun l5 (-> Real Real Real))
-(fun l6 (-> Real Real Real))
-(fun l7 (-> Real Real Real))
+(theory Ints)
+(fun l1 (-> Int Int Int))
+(fun l2 (-> Int Int Int))
+(fun l3 (-> Int Int Int))
+(fun l4 (-> Int Int Int))
+(fun l5 (-> Int Int Int))
+(fun l6 (-> Int Int Int))
+(fun l7 (-> Int Int Int))
+(fun l8 (-> Int Int Int))
+(fun l9 (-> Int Int Int))
 (entrypoint l1)
 (rule (l1 x y) (((l2 3 y))))
 (rule (l2 x y) (((l3 x y))) :guard (<= x y))
-(rule (l3 x y) (((l4 x y) :prob 4) ((l5 x y) :prob 1)))
-(rule (l4 x y) (((l6 (- x 1) y))))
-(rule (l5 x y) (((l6 x (/ y 2)))))
-(rule (l6 x y) (((l7 x y))) :guard (<= x 1))
-(rule (l6 x y) (((l2 x y))) :guard (> x 1))
-(rule (l7 x y) (((l2 1 y))))
+(rule (l3 x y) (((l4 x y) :prob 4)
+                ((l5 x y) :prob 1)))
+(rule (l4 x y) (((l8 (- x 1) y))))
+(rule (l5 x y) (((l6 x y)))
+      :guard (= (mod y 2) 0))
+(rule (l5 x y) (((l7 x y)))
+      :guard (not (= (mod y 2) 0)))
+(rule (l6 x y) (((l8 x (div y 2)))))
+(rule (l7 x y) (((l8 x (+ y 1)))))
+(rule (l8 x y) (((l9 x y))) :guard (<= x 1))
+(rule (l8 x y) (((l2 x y))) :guard (> x 1))
+(rule (l9 x y) (((l2 1 y))))
 \end{verbatim}
+\end{minipage}
 
 \section{Semantics}
 
