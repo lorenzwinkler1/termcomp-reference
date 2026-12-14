@@ -8,7 +8,7 @@ This chapter describes the syntax and semantics for \emph{Probabilistic Programs
 
 \section{Syntax}
 
-Probabilistic Programs have the following syntax.
+Probabilistic Programs have the following syntax, starting with ``its''.
 
 \begin{grammar}{PP Syntax}
     \begin{tabular}{lll}
@@ -20,39 +20,45 @@ entrypoint & ::= & \texttt{(entrypoint} IDENTIFIER\texttt{)} \\
 lhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER IDENTIFIER+\texttt{)} \\
 dist & ::= & \texttt{(}outcome+\texttt{)} \\
 outcome & ::= & \texttt{(}rhs prob?\texttt{)} \\
-rhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER term+\texttt{)} \\
-term & ::= & \texttt{(sample} distribution dist-params*\texttt{)} $|$ num-term \\
+rhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER num-term+ samples*\texttt{)} \\
+samples & ::= & \texttt{:sample} IDENTIFIER distribution num-term* \\
 guard & ::= & \texttt{:guard} formula \\
-prob & ::= & \texttt{:prob} POSNAT \\
+prob & ::= & \texttt{:prob} num-term \\
 var & ::= & \texttt{:var (}IDENTIFIER type\texttt{)} \\
 prule & ::= & \texttt{(rule} lhs dist guard? var*\texttt{)} \\
 \end{tabular}
 \end{grammar}
 
 
-\paragraph{Sorts.} All sorts must match the declared theory \texttt{Ints} or \texttt{Reals}. 
-\paragraph{Distributions.} The allowed distributions for the theory \texttt{Ints} are:
-\begin{itemize}
-    \item \texttt{Bernoulli} p:real
-    \item \texttt{Binomial} n:Nat p:real
-    \item \texttt{Poisson} lambda:real
-\end{itemize}
-and for \texttt{Reals} additionally:
-\begin{itemize}
-    \item \texttt{Uniform} start:real end:real
-    \item \texttt{Normal} mu:real variance:real
-\end{itemize}
-and the ``dist-params'' need to coincide with the required type.
 
-\paragraph{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (similar to the Probabilistic Term Rewriting Category), see the example below.
+
+\paragraph{Sorts.} All sorts must match the declared theory \texttt{Ints} or \texttt{Reals} and a ``num-term'' is a term in SMTLIB-syntax, either over the reals or integers. Furthermore ``formula'' is an SMTLIB-predicate, and ``type'' is an optional type hint.
+\paragraph{Sampling.} The optional ``samples'' non-terminal can be used to specify samples drawn from distributions, that are used in the ``num-term'' of the ``rhs'' non-terminal.
+
+The allowed distributions are, with their respective parameters:
+
+\begin{grammar}{Distributions}
+    \begin{tabular}{lll}
+        \texttt{Bernoulli} &p, q& Bernoulli distribution with ($p/(p+q)$)\\
+        \texttt{Binomial} &n, p, q& Binomial distribution with ($\lfloor n\rfloor$, $p/(p+q)$)\\
+        \texttt{Poisson} &p, q& Poisson distribution for $\lambda=p/q$ \\
+        \texttt{Uniform} &s, l& Continuous uniform distribution for $[s,s+l]$\\
+        \texttt{Normal} &m, v& Normal distribution with mean $m$ and variance $v$
+    \end{tabular}
+\end{grammar}
+For all reachable valuations, the parameters with the exception of $m$ and $s$ must evaluate to positive numbers. Furthermore, distributions with real support (i.e. Uniform and Normal) may only be used in programs with theory \texttt{Reals}.
+
+
+\paragraph{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (as in the Probabilistic Term Rewriting Category and the Bernoulli sample); similar to the Bernoulli distribution, the weights must be non-negative. If ommited, they default to $1$.
 
 \paragraph{Nondeterminism.} Nondeterminism is implicit: two nonterminals ``prule'' may exist, where the lhs is equivalent, and the guard might be true for them. As specified below (TODO), for termination this is understood to be resolved demonically; However it is assumed, that first the scheduler chooses the ``prule'', and then ``dist'' is resolved probabilistically.
 
-\subsection{Example}
-A translation from a simple PGCL loop is straightforward, by assigning one non-terminal to each program location.
+\subsection{Examples}
+A translation from a simple PGCL loop is straightforward, by assigning one function symbol to each program location. This is illustrated in the following examples.
 
-\noindent
-\begin{minipage}[t]{0.40\textwidth}
+\begin{example} The following example shows the idea of how control flow can be represented.
+
+\noindent\begin{minipage}[t]{0.40\textwidth}
 \footnotesize
 \begin{verbatim}
 l1: x = 3
@@ -100,6 +106,47 @@ l9:         x = 1
 (rule (l9 x y) (((l2 1 y))))
 \end{verbatim}
 \end{minipage}
+
+\end{example}
+
+\medskip
+\begin{example}
+Sampling is represented by a temporary variable with the ``sample'' non-terminal, and a fresh helper-variable \texttt{\_s}.
+
+\noindent\begin{minipage}[t]{0.43\textwidth}
+\footnotesize
+\begin{verbatim}
+l1: n = 0
+l2: while x >= 0:
+l3:     n = n + 1
+l4:     x = x + Binomial(2*n, 1/3)
+l5:     x = x - n
+\end{verbatim}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.55\textwidth}
+\footnotesize
+\begin{verbatim}
+(format PLCTRS)
+(theory Ints)
+(fun l1 (-> Int Int Int))
+(fun l2 (-> Int Int Int))
+(fun l3 (-> Int Int Int))
+(fun l4 (-> Int Int Int))
+(fun l5 (-> Int Int Int))
+(entrypoint l1)
+(rule (l1 x n) (((l2 x 0))))
+(rule (l2 x n) (((l3 x n)))
+      :guard (>= x 0))
+(rule (l3 x n) (((l4 x (+ n 1)))))
+(rule (l4 x n)
+  (((l5 (+ x _s) n
+     :sample _s Binomial (* 2 n) 1 2))))
+(rule (l5 x n) (((l2 (- x n) n))))
+\end{verbatim}
+\end{minipage}
+
+\end{example}
+
 
 \section{Semantics}
 
