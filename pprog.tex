@@ -43,7 +43,8 @@ The allowed distributions are, with their respective parameters:
         \texttt{Binomial} &n, p, q& Binomial distribution with ($\lfloor n\rfloor$, $p/(p+q)$)\\
         \texttt{Poisson} &p, q& Poisson distribution for $\lambda=p/q$ \\
         \texttt{Uniform} &s, l& Continuous uniform distribution for $[s,s+l]$\\
-        \texttt{Normal} &m, v& Normal distribution with mean $m$ and variance $v$
+        \texttt{Normal} &m, v& Normal distribution with mean $m$ and variance $v$\\
+        \texttt{...}
     \end{tabular}
 \end{grammar}
 For all reachable valuations, the parameters with the exception of $m$ and $s$ must evaluate to positive numbers. Furthermore, distributions with real support (i.e. Uniform and Normal) may only be used in programs with theory \texttt{Reals}.
