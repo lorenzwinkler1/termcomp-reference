@@ -20,19 +20,20 @@ entrypoint & ::= & \texttt{(entrypoint} IDENTIFIER\texttt{)} \\
 lhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER IDENTIFIER+\texttt{)} \\
 dist & ::= & \texttt{(}outcome+\texttt{)} \\
 outcome & ::= & \texttt{(}rhs prob?\texttt{)} \\
-rhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER num-term+ samples*\texttt{)} \\
-samples & ::= & \texttt{:sample} IDENTIFIER distribution num-term* \\
+rhs & ::= & IDENTIFIER $|$ \texttt{(}IDENTIFIER num-term+\texttt{)} \\
+sample & ::= & \texttt{:sample (}IDENTIFIER distribution num-term*\texttt{)} \\
 guard & ::= & \texttt{:guard} formula \\
 prob & ::= & \texttt{:prob} num-term \\
 var & ::= & \texttt{:var (}IDENTIFIER type\texttt{)} \\
-prule & ::= & \texttt{(rule} lhs dist guard? var*\texttt{)} \\
+type & ::= & \texttt{Int} $|$ \texttt{Real} $|$ \texttt{Bool}\\
+prule & ::= & \texttt{(rule} lhs dist guard? var* sample*\texttt{)} \\
 \end{tabular}
 \end{grammar}
 
 
 
 
-\paragraph{Sorts.} All sorts must match the declared theory \texttt{Ints} or \texttt{Reals} and a ``num-term'' is a term in SMTLIB-syntax, either over the reals or integers. Furthermore ``formula'' is an SMTLIB-predicate, and ``type'' is an optional type hint.
+\paragraph{Sorts.} All sorts must match the declared theory \texttt{Ints} or \texttt{Reals} and a ``num-term'' is a term in SMTLIB-syntax, either over the reals or integers. Furthermore ``formula'' is an SMTLIB-predicate. The nonterminal ``var'' can be used for type hints, and can be either \texttt{Int} or \texttt{Reals} based on the theory, and additionally \texttt{Bool}.
 \paragraph{Sampling.} The optional ``samples'' non-terminal can be used to specify samples drawn from distributions, that are used in the ``num-term'' of the ``rhs'' non-terminal.
 
 The allowed distributions are, with their respective parameters:
@@ -50,7 +51,7 @@ The allowed distributions are, with their respective parameters:
 For all reachable valuations, the parameters with the exception of $m$ and $s$ must evaluate to positive numbers. Furthermore, distributions with real support (i.e. Uniform and Normal) may only be used in programs with theory \texttt{Reals}.
 
 
-\paragraph{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (as in the Probabilistic Term Rewriting Category and the Bernoulli sample); similar to the Bernoulli distribution, the weights must be non-negative. If ommited, they default to $1$.
+\paragraph{Weights.} The weights for each successor distribution (nonterminal ``prob'') are normalized (as in the Probabilistic Term Rewriting Category and the Bernoulli sample); similar to the Bernoulli distribution, the weights must be positive. If ommited, they default to $1$.
 
 \paragraph{Nondeterminism.} Nondeterminism is implicit: two nonterminals ``prule'' may exist, where the lhs is equivalent, and the guard might be true for them. As specified below (TODO), for termination this is understood to be resolved demonically; However it is assumed, that first the scheduler chooses the ``prule'', and then ``dist'' is resolved probabilistically.
 
