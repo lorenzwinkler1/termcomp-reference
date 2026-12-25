@@ -1,5 +1,5 @@
 \chapter{Probabilistic Programs}
-\chapterauthor{Lorenz Winkler, \dots}
+\chapterauthor{Lorenz Winkler, Toru Takisaka, \dots}
 
 \section{Introduction}
 
@@ -151,6 +151,108 @@ l5:     x = x - n
 
 
 \section{Semantics}
+\label{sec:pprog-semantics}
+
+We extend the transition semantics of ITSs in \Cref{chap:its} to support both integer and real domains, weighted probabilistic branching, and sampling from probability distributions.
+As there, let $\F$ denote the set of all declared function symbols, $\Rules$ the set of all rules, and $\mathit{entry} \in \F$ the unique entrypoint.
+Let $\mathcal{T} \in \{\mathtt{Ints}, \mathtt{Reals}\}$ be the declared theory, and let the corresponding numeric domain be $\mathbb{D} = \Z$ if $\mathcal{T} = \mathtt{Ints}$ and $\mathbb{D} = \mathbb{R}$ if $\mathcal{T} = \mathtt{Reals}$.
+For readability, we write $f(t_1,\ldots,t_n)$ instead of \texttt{(f $t_1$ \ldots\ $t_n$)} and implicitly assume that all terms respect the declared arity of $f$, i.e., $f$ is declared as \texttt{(fun f (-> $\tau_1 \ldots \tau_n\ \tau$))}.
+Throughout, we tacitly assume standard measurability conditions (including the existence of at least one measurable scheduler) so that all probability measures and expectations below are well-defined; for $\mathcal{T} = \mathtt{Ints}$ these hold automatically.
+
+\subsection{Configurations and One-Step Transitions}
+
+A \emph{configuration} is a term $f(c_1,\ldots,c_n)$ where $f \in \F$ has arity $n$ and $c_1,\ldots,c_n \in \mathbb{D}$.
+Let $\CC$ denote the set of all configurations, and let $\CC_{\mathrm{init}} = \{ \mathit{entry}(c_1,\ldots,c_n) \mid c_1,\ldots,c_n \in \mathbb{D} \}$ be the set of \emph{initial configurations}.
+We view $\CC$ as the disjoint union of copies of $\mathbb{D}^n$ for all $n$-ary $f \in \F$ and equip it with the corresponding $\sigma$-algebra $\mathcal{B}(\CC)$.
+Here $\mathbb{D}^n$ carries the discrete $\sigma$-algebra if $\mathbb{D} = \Z$ and the Borel $\sigma$-algebra if $\mathbb{D} = \mathbb{R}$.
+
+In what follows, we define the one-step semantics of a rule $\rho \in \Rules$ written as
+\[
+  \ell \to \{ w_1 : r_1, \ldots, w_k : r_k \}\ \guard{\varphi} \quad \text{with } s_1 \sim D_1(\vec{a}_1), \ldots, s_u \sim D_u(\vec{a}_u),
+\]
+where each weight $w_i$ defaults to $1$ if \texttt{:prob} is omitted, $\varphi$ defaults to $\mathsf{true}$ if \texttt{:guard} is omitted, and $u = 0$ if no \texttt{:sample} declarations are present.
+We require that the sample variables $s_1,\ldots,s_u$ are pairwise distinct and occur only in the right-hand sides $r_1,\ldots,r_k$ (and not in $\ell$, $\varphi$, $w_i$, or $\vec{a}_j$).
+Let $\V_{\mathrm{ns}}(\rho)$ denote the set of free variables occurring in $\rho$ other than $s_1,\ldots,s_u$.
+
+A \emph{valuation} for a set of variables $X$ maps each numeric variable in $X$ to $\mathbb{D}$ and each Boolean variable in $X$ to $\B$.
+Let $\sigma$ be a valuation of $X$, $\psi$ a formula and $t$ a numeric term with variables in $X$, and $d \in \mathbb{D}$.
+Generalizing the corresponding notions of \Cref{chap:its}, we write $\sigma \models_{\mathcal{T}} \psi$ if some extension $\theta \in \mathcal{T}$ of $\sigma$ satisfies $\theta \models \psi$, and $t\sigma \equiv_{\mathcal{T}} d$ if every extension $\theta \in \mathcal{T}$ of $\sigma$ satisfies $\theta \models t\sigma = d$.
+For a valuation $\sigma$ of $\V_{\mathrm{ns}}(\rho)$, the pair $(\rho, \sigma)$ is \emph{enabled} at a configuration $c = f(c_1,\ldots,c_n)$ if $\rho$ has left-hand side $f(x_1,\ldots,x_n)$, $\sigma(x_i) = c_i$ for all $1 \leq i \leq n$, and $\sigma \models_{\mathcal{T}} \varphi$.
+Note that $c$ determines $\sigma$ only on $x_1,\ldots,x_n$; any remaining variables in $\V_{\mathrm{ns}}(\rho)$ may take arbitrary values of their sorts satisfying $\varphi$.
+
+For valid parameter values $\bar{a}$, each distribution $D(\bar{a})$ denotes the standard probability measure on $\mathbb{D}$ with support $\mathrm{supp}(D(\bar{a})) \subseteq \mathbb{D}$:
+\begin{itemize}[itemsep=0pt]
+  \item $\mathtt{Bernoulli}(p,q)$ ($p,q > 0$): Bernoulli distribution assigning probability $\frac{p}{p+q}$ to $1$ and $\frac{q}{p+q}$ to $0$, support $\{0,1\}$;
+  \item $\mathtt{Binomial}(n,p,q)$ ($n,p,q > 0$): binomial distribution with $\lfloor n \rfloor$ trials and success probability $\frac{p}{p+q}$ (concentrated at $0$ if $\lfloor n \rfloor = 0$), support $\{0,\ldots,\lfloor n \rfloor\}$;
+  \item $\mathtt{Poisson}(p,q)$ ($p,q > 0$): Poisson distribution with rate $p/q$, support $\N$;
+  \item $\mathtt{Uniform}(s,l)$ ($l > 0$, $\mathcal{T} = \mathtt{Reals}$): continuous uniform distribution with support $[s, s+l]$;
+  \item $\mathtt{Normal}(m,v)$ ($v > 0$, $\mathcal{T} = \mathtt{Reals}$): normal distribution with mean $m$ and variance $v$, support $\mathbb{R}$.
+\end{itemize}
+
+An enabled pair $(\rho,\sigma)$ is \emph{well-defined} if, under $\sigma$ (with evaluation via $\equiv_{\mathcal{T}}$),
+\begin{enumerate*}[label=(\roman*)]
+  \item each weight $w_i$ evaluates uniquely to a positive value $\bar{w}_i \in \mathbb{D}_{>0}$;
+  \item each parameter tuple $\vec{a}_j$ evaluates uniquely to valid parameters $\bar{a}_j$ for $D_j$; and
+  \item for every sample vector $\vec{v} = (v_1,\ldots,v_u) \in U_{\rho,\sigma}$, each right-hand side $r_i$ evaluates uniquely (componentwise) under $\sigma_{\vec{v}}$ to a configuration $r_i(\sigma_{\vec{v}}) \in \CC$,
+\end{enumerate*}
+where $U_{\rho,\sigma} = \prod_{j=1}^u \mathrm{supp}(D_j(\bar{a}_j))$ and $\sigma_{\vec{v}} = \sigma[s_1 \mapsto v_1,\ldots,s_u \mapsto v_u]$.
+
+For a well-defined enabled pair $(\rho,\sigma)$, let $W = \sum_{i=1}^k \bar{w}_i$ and let $\nu_{\rho,\sigma} = D_1(\bar{a}_1) \otimes \cdots \otimes D_u(\bar{a}_u)$ be the product measure on $\mathbb{D}^u$ (i.e., samples are drawn independently).
+Then the one-step semantics of $\rho$ under $\sigma$
+is given as the probability measure
+$\mu_{\rho,\sigma}$ on $(\CC, \mathcal{B}(\CC))$ defined by
+\[
+  \mu_{\rho,\sigma}(B) = \sum_{i=1}^{k} \frac{\bar{w}_i}{W} \int_{U_{\rho,\sigma}} \mathbf{1}_B\bigl(r_i(\sigma_{\vec{v}})\bigr)\, \mathrm{d}\nu_{\rho,\sigma}(\vec{v}) \qquad (B \in \mathcal{B}(\CC)),
+\]
+where $\mathbf{1}_B$ is the indicator function of $B$.
+(If $u = 0$, this simplifies to $\mu_{\rho,\sigma}(B) = \sum_{i=1}^k \frac{\bar{w}_i}{W}\, \mathbf{1}_B(r_i(\sigma))$, mirroring the normalized multi-distribution semantics of PTRSs (\Cref{sec:ptrs-semantics}).)
+
+Collectively, $\Rules$ induces the possible one-step transitions at each configuration as follows.
+For a configuration $c \in \CC$, let $\mathit{Act}(c)$ be the set of all pairs $(\rho,\sigma)$ with $\rho \in \Rules$ that are enabled at $c$; we call its elements the \emph{enabled actions} at $c$.
+The choice of an action from $\mathit{Act}(c)$ is nondeterministic: enabled pairs at $c$ may exist for several rules, and for multiple valuations $\sigma$ of the same rule (via free variables outside its left-hand side).
+A configuration $c$ is \emph{terminal} if $\mathit{Act}(c) = \emptyset$, and we write $\CC_{\mathrm{term}}$ for the set of terminal configurations.
+
+\subsection{Runs and Probabilistic Termination}
+
+We define the sets of reachable configurations inductively by $R_0 = \CC_{\mathrm{init}}$ and, provided that every action in $\mathit{Act}(c)$ is well-defined for every $c \in R_n$,
+\[
+  R_{n+1} = R_n \cup \bigcup_{c \in R_n} \bigcup_{(\rho,\sigma) \in \mathit{Act}(c)} \mathrm{Post}(\rho,\sigma),
+\]
+where $\mathrm{Post}(\rho,\sigma) = \{ r_i(\sigma_{\vec{v}}) \mid 1 \leq i \leq k,\ \vec{v} \in U_{\rho,\sigma} \}$ is the set of possible one-step successor configurations of $(\rho,\sigma)$.
+A PLCTRS is \emph{well-defined} if this proviso holds for all $n \in \N$, i.e., if $R_n$ is defined for every $n$.
+In the sequel, we consider only well-defined PLCTRSs, and write $\CC_{\mathrm{reach}} = \bigcup_{n \in \N} R_n$ for the set of \emph{reachable configurations}.
+For every $c \in \CC_{\mathrm{reach}}$ and $(\rho,\sigma) \in \mathit{Act}(c)$, the measure $\mu_{\rho,\sigma}$ is then defined and concentrated on $\CC_{\mathrm{reach}}$.
+
+A \emph{scheduler} $\mathfrak{S}$ assigns to every finite history $h = c_0 c_1 \cdots c_n \in \CC_{\mathrm{reach}}^+$ with $c_n \notin \CC_{\mathrm{term}}$ an enabled action $\mathfrak{S}(h) \in \mathit{Act}(c_n)$.
+The induced transition kernel $\kappa_{\mathfrak{S}}$ maps each history $h = c_0 \cdots c_n \in \CC_{\mathrm{reach}}^+$ to $\mu_{\mathfrak{S}(h)}$ if $c_n \notin \CC_{\mathrm{term}}$ and to the Dirac measure $\delta_{c_n}$ otherwise, where $\delta_c(B) = \mathbf{1}_B(c)$ (i.e., terminal configurations are absorbing).
+It is a standard result in probability theory (the Ionescu--Tulcea theorem; see, e.g., \cite{bertsekas1978StochasticOptimalControl}) that each initial configuration $c \in \CC_{\mathrm{init}}$ and scheduler $\mathfrak{S}$ induce a unique probability measure $\mathbb{P}^{\mathfrak{S}}_c$ on the space $\CC_{\mathrm{reach}}^\omega$ of infinite runs $\pi = c_0 c_1 c_2 \cdots$ such that $\mathbb{P}^{\mathfrak{S}}_c(c_0 = c) = 1$ and, for every $n \in \N$, the conditional distribution of $c_{n+1}$ given $c_0 \cdots c_n$ is $\kappa_{\mathfrak{S}}(c_0 \cdots c_n)$.
+We write $\mathbb{E}^{\mathfrak{S}}_c$ for the corresponding expectation operator.
+
+For an infinite run $\pi = c_0 c_1 c_2 \cdots \in \CC_{\mathrm{reach}}^\omega$, its \emph{termination time} $T(\pi) \in \N \cup \{\infty\}$ is defined by
+\[
+  T(\pi) = \inf \{ n \in \N \mid c_n \in \CC_{\mathrm{term}} \},
+\]
+with the convention $\inf \emptyset = \infty$.
+Since $\CC_{\mathrm{term}}$ is absorbing, we have $\mathbb{P}^{\mathfrak{S}}_c(T < \infty) = \lim_{n \to \infty} \mathbb{P}^{\mathfrak{S}}_c(c_n \in \CC_{\mathrm{term}})$ and $\mathbb{E}^{\mathfrak{S}}_c[T] = \sum_{n=0}^{\infty} \mathbb{P}^{\mathfrak{S}}_c(c_n \notin \CC_{\mathrm{term}})$, paralleling the normal-form probability mass and expected derivation length for PTRSs (\Cref{sec:ptrs-lifted}).
+
+\begin{definition}[AST and SAST]
+\label{def:pprog-ast-sast}
+A well-defined PLCTRS is
+\begin{itemize}[itemsep=0pt]
+  \item \emph{almost-surely terminating (AST)} if for every $c \in \CC_{\mathrm{init}}$ and every scheduler $\mathfrak{S}$,
+  \[
+    \mathbb{P}^{\mathfrak{S}}_c(T < \infty) = 1.
+  \]
+  \item \emph{strongly almost-surely terminating (SAST)} if for every $c \in \CC_{\mathrm{init}}$,
+  \[
+    \sup_{\mathfrak{S}} \mathbb{E}^{\mathfrak{S}}_c[T] < \infty.
+  \]
+\end{itemize}
+\end{definition}
+
+As AST and SAST quantify over all schedulers, nondeterminism is resolved demonically.
+Note that SAST requires, for each initial configuration $c$, a finite upper bound on the expected termination time that holds uniformly across all schedulers (rather than only finiteness for each individual scheduler).
+Since a finite expected termination time implies termination with probability 1, every SAST PLCTRS is also AST.
 
 
 \section{Competition Categories}
